@@ -1,0 +1,4 @@
+pandas
+matplotlib
+openpyxl
+# LLM 실행은 추가 패키지 없이: Claude Code CLI(claude -p) 또는 Ollama 사용
