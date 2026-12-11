@@ -3,7 +3,7 @@
 > 쇼핑몰 신선식품 리뷰를 LLM(Claude)으로 **불만 유형별로 자동 분류**하고, 담당 부서별 **주간 품질 리포트와 대시보드**를 자동으로 만드는 프로젝트입니다.
 > 조리 현장 경험을 바탕으로 분류 기준(신선도·포장·배송·맛·양·가격·손질상태·기타)을 직접 설계했습니다.
 
-**▶ [대시보드 바로 보기](https://1o-o13.github.io/fresh-food-review-llm/dashboard/)** · [주간 품질 리포트 샘플](reports/week5_quality_report.md) · [분류 기준 문서](docs/labeling_guide.md) · [회고](retrospective.md)
+**▶ [대시보드 바로 보기](https://1o-o13.github.io/fresh-food-review-llm/dashboard/)** · [**자세한 포트폴리오**](PORTFOLIO.md) · [주간 품질 리포트 샘플](reports/week5_quality_report.md) · [분류 기준 문서](docs/labeling_guide.md) · [회고](retrospective.md)
 
 ## 포트폴리오 요약
 | 항목 | 내용 |
