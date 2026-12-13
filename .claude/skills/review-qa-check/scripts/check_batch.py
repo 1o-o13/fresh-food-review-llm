@@ -4,6 +4,7 @@
   1. 분류 결과가 모든 리뷰에 있는가 (빠진 행, 실패한 행)
   2. 불만 리뷰 수 = 불만 유형별 합계 = 카테고리별 합계
   3. 리포트에 '고객 원문'으로 인용한 글이 원문과 한 글자도 다르지 않은가
+  4. 불만 리뷰마다 고객 조치 제안이 하나씩 있는가
 
 에이전트가 읽을 자료를 만드는 것:
   - _workspace/02_qa_sample.md     무작위 30개: 원문 + Claude 분류 + 판단 근거 (가이드 기준으로 맞는지 판단용)
@@ -64,6 +65,15 @@ def main() -> int:
         check(bool(quotes) and not wrong, f"리포트 고객 원문 인용 {len(quotes)}개가 원문과 같음 (다른 것: {wrong or '없음'})")
     else:
         check(False, "reports/week5_quality_report.md 가 없음")
+
+    # 4. 조치 제안이 불만 리뷰와 하나씩 짝이 맞는가
+    from suggest_action import ACTIONS, action_path, load_actions
+    if action_path(a.batch).exists():
+        act = load_actions(a.batch)
+        check(sorted(act["id"]) == sorted(comp["id"]) and act["action"].isin(ACTIONS).all() and act["gave_up"].isin(["Y", "N"]).all(),
+              f"조치 제안 {len(act)}건 = 불만 {len(comp)}건, 조치는 정해진 {len(ACTIONS)}가지 안에 있음")
+    else:
+        check(False, f"{action_path(a.batch).name} 가 없음")
 
     # 에이전트용 자료: 무작위 표본
     s = m.sample(min(a.sample, len(m)), random_state=a.seed).sort_values("id")

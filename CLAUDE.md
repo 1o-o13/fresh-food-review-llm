@@ -12,3 +12,4 @@
 | 2026-12-09 | 가이드 v2.1(규칙 8: 식품(상품 불명) 정식 추가), v2 보관본 분리, 검증 스킬 규칙 8 문구 갱신 | docs, src/classify.py, review-qa-check | 사용자 결정: 기준 문서에 추가 |
 | 2026-12-09 | 사람 검토 수정 기록(corrections_<배치>.csv)과 제안 검토 메모 단계 추가, 검증 스크립트가 수정 반영값으로 확인 | weekly-review-run, review-qa-check/scripts, src | 5주차 검증의 '조건부 통과' 항목을 원래 결과를 덮어쓰지 않고 반영하기 위해 |
 | 2026-12-09 | 가이드 v3(규칙 10·11, 규칙 9 엄격화) 반영, 정답 3건 수정(R120·R061·R200), 새 시험셋 holdout2, 주간 분류 기본 프롬프트를 v3로 | docs, data/labeling, src, weekly-review-run | 사용자 승인. 새 시험셋 주 유형 91.8% → 95.9% |
+| 2026-12-13 | 고객 조치 제안 단계(suggest_action.py, docs/action_guide.md) 추가, 검증 스크립트·리포트·대시보드에 반영 | weekly-review-run, review-qa-check, src, docs | 사용자 요청: 불만마다 고객에게 할 조치와 교환 포기 고객을 보여주기 위해 |

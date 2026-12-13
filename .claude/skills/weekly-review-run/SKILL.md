@@ -8,7 +8,7 @@ description: 신선식품 리뷰 주간 품질 리포트를 처음부터 끝까�
 사용자는 결과가 맞는지만 확인하기를 원한다. 그래서 만들고 끝내지 않고, 검증까지 마친 뒤 판정과 함께 넘긴다.
 
 ## 실행 모드: 혼합
-- 1~3단계(분류·리포트·대시보드): **메인이 직접 실행**. 이미 있는 파이썬 스크립트를 순서대로 돌리는 일이라 에이전트가 필요 없다.
+- 1~3단계(분류·조치 제안·리포트·대시보드): **메인이 직접 실행**. 이미 있는 파이썬 스크립트를 순서대로 돌리는 일이라 에이전트가 필요 없다.
 - 4단계(검증): **서브에이전트 위임**. `review-qa`에 한 번 맡기고 판정 보고서만 받는다.
 - 5단계(기준 개정안, 조건부): **서브에이전트 위임**. `guide-auditor`에 한 번 맡긴다.
 
@@ -32,6 +32,15 @@ python src/classify.py --backend claude --model sonnet --prompt v3 --input data/
 ```
 - 300개 기준 약 6분. 2분 넘게 걸리므로 백그라운드로 실행하고 끝나면 이어간다.
 - 끝난 뒤 출력의 "실패 N건"을 확인한다. 실패가 있으면 같은 명령을 한 번 다시 실행한다(이 스크립트는 처음부터 다시 돌고 결과 파일을 덮어쓴다).
+
+## 1-1단계: 고객 조치 제안 (메인 직접, 백그라운드)
+```
+python src/suggest_action.py --batch <배치>
+```
+- 불만 리뷰만 처리한다(159건에 약 4분). 이 결과가 없으면 2단계가 멈춘다. 중간에 멈추면 10개마다 저장된 `action_<배치>.part.csv`에서 같은 명령으로 이어진다.
+- 끝나면 '안전 확인'·'환불'과 교환 포기(gave_up Y)는 전부 원문과 대조한다. 고객에게 바로 영향을 주는 판단이기 때문이다. '부서 개선' 중에 아팠다·벌레·이물질 리뷰가 섞이지 않았는지도 본다.
+- 틀린 것은 `data/predictions/corrections_action_<배치>.csv`에 한 줄씩(id, field, before, after, reason) 적는다. AI 원래 결과는 고치지 않는다.
+- 1단계 분류를 고쳐 불만 리뷰가 달라지면 이 단계도 다시 한다.
 
 ## 2단계: 주간 리포트 (메인 직접)
 ```
@@ -57,7 +66,7 @@ python src/build_dashboard.py --batch <배치>
 판정 보고서의 "기준 경계 사례"가 3개 이상이거나 사용자가 기준 개선을 요청했을 때만 `Agent(subagent_type: "guide-auditor")`에 경계 사례 ID와 보고서 경로를 넘긴다. 개정안은 제안일 뿐이며 가이드·정답은 사용자 승인 없이 바꾸지 않는다.
 
 ## 6단계: 보관과 보고 (메인 직접)
-1. `reports/weekly/<배치>/`를 만들고 `reports/week5_quality_report.md`, `week5_complaint_types.png`, `week5_classified_reviews.xlsx`, `week5_suggestions_<배치>.json`, `week5_suggestion_review_<배치>.json`(있으면), `data/predictions/corrections_<배치>.csv`(있으면), `dashboard/index.html`, `_workspace/03_*.md`를 복사한다.
+1. `reports/weekly/<배치>/`를 만들고 `reports/week5_quality_report.md`, `week5_complaint_types.png`, `week5_classified_reviews.xlsx`, `week5_suggestions_<배치>.json`, `week5_suggestion_review_<배치>.json`(있으면), `data/predictions/corrections_<배치>.csv`(있으면), `data/predictions/action_<배치>.csv`, `corrections_action_<배치>.csv`(있으면), `dashboard/index.html`, `_workspace/03_*.md`를 복사한다.
 2. 사용자에게 쉬운 말로 보고한다: 판정, 이번 주 핵심 숫자(식품 리뷰, 불만 비율, TOP3), 검증에서 찾은 문제와 처리, 기준 개정안이 있으면 승인할 항목. 고객 원문을 인용할 때는 "고객 원문"이라고 표시하고 고치지 않는다.
 
 ## 데이터 전달

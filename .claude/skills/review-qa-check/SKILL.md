@@ -12,7 +12,7 @@ description: 신선식품 리뷰 배치의 AI 분류 결과와 주간 품질 리
 ```
 python .claude/skills/review-qa-check/scripts/check_batch.py --batch <배치 이름>
 ```
-- PASS/FAIL 4줄과 자료 파일 2개(`_workspace/02_qa_sample.md`, `_workspace/02_qa_citations.md`)가 나온다.
+- PASS/FAIL 5줄과 자료 파일 2개(`_workspace/02_qa_sample.md`, `_workspace/02_qa_citations.md`)가 나온다.
 - FAIL이 있으면 보고서 맨 위에 그대로 옮긴다. 판정은 "보류"가 된다.
 
 ## 2. 무작위 30개 분류 대조
@@ -40,6 +40,9 @@ python .claude/skills/review-qa-check/scripts/check_batch.py --batch <배치 이
 
 ## 3-1. 리포트 본문 확인
 `reports/week5_quality_report.md`에서 요약 표·TOP3·카테고리 표의 숫자가 스크립트 결과와 맞는지, 개선 제안에 "담당 부서 검토 필요" 표시가 있는지 본다.
+
+## 3-2. 고객 조치 제안 확인
+리포트 5번의 '가장 먼저 확인할 리뷰'와 '교환·반품을 포기한 고객'을 `docs/action_guide.md` 기준으로 원문과 대조한다. 틀린 것은 보고서에 리뷰 ID와 어긋난 규칙을 적는다.
 
 ## 4. 판정 보고서 쓰기
 `_workspace/03_review-qa_verdict.md`에 아래 형식으로 쓴다. 고객 원문을 인용할 때는 "고객 원문:"을 붙이고 한 글자도 바꾸지 않는다. 내가 쓴 설명과 섞지 않기 위해서다.

@@ -25,6 +25,7 @@
 | 기준 v3 효과 (새 시험셋 60개, 주 불만 유형) | Claude 91.8% (기준 v2.1) → **95.9% (기준 v3)**. 49개 중 2개 차이라 우연일 수 있음 |
 | 상품 카테고리 분류 정확도 (같은 60개) | **Claude 93.3%** · 1주차 단어 필터 63.3% |
 | 주간 리포트 | 리뷰 파일 하나를 넣으면 불만 TOP3·담당 부서·대표 리뷰(고객 원문)·개선 제안이 자동 생성 |
+| 고객 조치 제안 | 불만 리뷰마다 안전 확인·재배송·환불·부서 개선 중 하나를 제안하고, 교환을 포기한 고객을 따로 모음. 시험 리뷰 45개 중 41개 맞음 (아래 5-1의 주의점 참고) |
 | 처리 속도 | 리뷰 300개 약 6분 (4개씩 동시 처리, 건당 약 3초) |
 | 대시보드 | [온라인으로 보기](https://1o-o13.github.io/fresh-food-review-llm/dashboard/) · 파일: [`dashboard/index.html`](dashboard/index.html) (내려받으면 설치 없이 브라우저로 열림) |
 
@@ -114,10 +115,25 @@
    - 검토 결과: 인용 30개 중 27개 정확, 1개 뜻 변경, 2개는 원문에 없는 상품명을 추정 ([`week5_notes.md`](reports/week5_notes.md)). Claude가 쓴 제안 문장은 그대로 두고, 이 문제들을 **검토 메모**로 따로 붙였습니다.
 6. 사람 검토 수정: 검증에서 찾은 분류 오류 1건(W066)과 가이드 v2.1과 다른 3건을 [`corrections_week_batch_300.csv`](data/predictions/corrections_week_batch_300.csv)에 한 줄씩(고치기 전 값·고친 값·이유) 적어 반영했습니다. AI가 낸 원래 결과 파일은 고치지 않습니다.
 
+### 5-1. 고객 조치 제안 (6주차 이후 추가)
+`python src/suggest_action.py --batch week_batch_300`이 불만 리뷰 159건마다 조치를 하나씩 제안합니다. 기준: [`docs/action_guide.md`](docs/action_guide.md)
+
+| 조치 | 이번 주 | 뜻 |
+|---|---|---|
+| 안전 확인 | 3건 | 먹고 아팠거나 벌레·이물질이 나옴. 품질팀이 가장 먼저 확인 |
+| 재배송 | 59건 | 받은 물건에 문제가 있음 |
+| 환불 | 13건 | 물건에 문제가 있고 다시 보내도 해결되지 않음 |
+| 부서 개선 | 84건 | 맛·양·가격 등의 아쉬움. 개별 보상 대신 부서가 개선 |
+
+- **교환·반품을 포기한 고객 5건**은 먼저 연락할 목록으로 따로 모읍니다.
+- 채점: 무작위 45개에서 조치 41개(91%), 교환 포기 여부 45개 모두 맞음. 단, 45개 중 교환을 포기한 리뷰는 2개뿐이라, 포기 리뷰가 많은 15개를 골라 따로 시험했고 이것도 모두 맞았습니다.
+- **주의**: 정답을 Claude가 정했고 시험 리뷰를 읽으며 기준 문구 2곳을 다듬어서 점수가 높게 나왔을 수 있습니다. "안전 확인" 규칙을 추가하기 전에는 45개 중 43개였습니다. 이 조치는 시험 리뷰에 해당 사례가 없어 정확도를 재지 못했습니다(이번 주 3건은 원문을 직접 읽어 확인).
+- 제안일 뿐 실제 보상 결정이 아닙니다. 주문 내역과 사진은 담당자가 확인해야 합니다. 고객 만족이 실제로 좋아지는지는 이 데이터로 확인할 수 없습니다.
+
 ## 6. 대시보드 (6주차)
 - [`dashboard/index.html`](dashboard/index.html)을 더블클릭하면 브라우저에서 열립니다. 인터넷 연결이나 추가 설치가 필요 없습니다.
-- 들어 있는 것: 모델별 정확도, 이번 주 숫자 요약, 불만 유형별 건수, 카테고리별 불만 비율, 개선 제안, 리뷰 목록(고객 원문 + Claude 판단 근거)
-- 카테고리·불만 유형·검색어로 거를 수 있고, 막대를 누르면 해당 리뷰만 보입니다.
+- 들어 있는 것: 모델별 정확도, 이번 주 숫자 요약, 불만 유형별 건수, 카테고리별 불만 비율, 고객 조치 제안, 개선 제안, 리뷰 목록(고객 원문 + Claude 판단 근거)
+- 카테고리·불만 유형·조치 제안·검색어로 거를 수 있고, 막대를 누르면 해당 리뷰만 보입니다.
 - 처음 계획은 Streamlit이었지만, 설치와 서버 배포 없이 누구나 열 수 있도록 HTML 파일 하나로 바꿨습니다. GitHub Pages로 공개: https://1o-o13.github.io/fresh-food-review-llm/dashboard/
 - 다시 만들기: `python src/build_dashboard.py`
 
@@ -126,11 +142,11 @@
 project2_이커머스_신선식품리뷰분석/
 ├── README.md, retrospective.md, requirements.txt
 ├── dashboard/index.html        # 대시보드 (자동 생성)
-├── docs/                       # 라벨 가이드 v3 (labeling_guide.md), v1·v2·v2.1 보관본
+├── docs/                       # 라벨 가이드 v3 (labeling_guide.md), v1·v2·v2.1 보관본, 조치 제안 기준 (action_guide.md)
 ├── data/
 │   ├── raw/                    # 원본 (download.py로 받음, 저장소에 올리지 않음)
 │   ├── processed/              # 식품 리뷰 5,375건
-│   ├── labeling/               # 정답셋 200개, 시험용 60개, 새 시험셋 60개 (엑셀)
+│   ├── labeling/               # 정답셋 200개, 시험용 60개, 새 시험셋 60개 (엑셀), 조치 제안 시험 60개 (csv)
 │   ├── weekly/                 # 주간 리뷰 300개
 │   └── predictions/            # 모델별 분류 결과 + 사람 검토 수정 기록(corrections_*.csv)
 ├── reports/                    # 주차별 보고서, 그래프, 엑셀
@@ -140,7 +156,8 @@ project2_이커머스_신선식품리뷰분석/
     ├── classify.py, evaluate.py                     # 3주차
     ├── make_holdout.py, baseline_ml.py, compare_week4.py   # 4주차
     ├── report.py                                    # 5주차
-    └── recount_week1.py, build_dashboard.py, corrections.py, make_holdout2.py, compare_week6.py   # 6주차
+    ├── recount_week1.py, build_dashboard.py, corrections.py, make_holdout2.py, compare_week6.py   # 6주차
+    └── make_action_test.py, suggest_action.py       # 고객 조치 제안
 ```
 
 ## 8. 실행 방법
@@ -161,6 +178,7 @@ python src/compare_week6.py
 
 # 주간 리포트와 대시보드
 python src/classify.py --backend claude --model sonnet --prompt v3 --input data/weekly/<배치>.csv   # 5주차 배치는 v2c로 분류함
+python src/suggest_action.py --batch week_batch_300   # 고객 조치 제안 (채점은 --test)
 python src/report.py --batch week_batch_300
 python src/recount_week1.py
 python src/build_dashboard.py

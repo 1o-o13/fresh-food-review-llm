@@ -25,6 +25,7 @@ from evaluate import evaluate  # noqa: E402
 from report import DEPT  # noqa: E402
 from corrections import load_pred  # noqa: E402
 from report import load_review_notes  # noqa: E402
+from suggest_action import ACTIONS, load_actions, random_score  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BATCH = "week_batch_300"
@@ -52,9 +53,14 @@ def main() -> None:
     # 식품이 아닌 리뷰도 has_complaint가 Y일 수 있음(예: 프라이팬 불만) → 불만 집계는 식품 리뷰만
     assert set(df.loc[(df["is_food"] == "Y") & (df["has_complaint"] == "Y"), "main"]) <= set(TYPES)
 
+    acts = {r.id: r for r in load_actions(BATCH).itertuples()}
     reviews = [{"id": r.id, "rating": int(r.rating), "review": r.review, "food": r.is_food,
                 "cat": r.category, "comp": r.has_complaint, "main": r.main, "sub": r.sub,
-                "reason": r.reason} for r in df.itertuples()]
+                "reason": r.reason,
+                **({"act": acts[r.id].action, "gave": acts[r.id].gave_up,
+                    "actReason": f"{acts[r.id].reason} {acts[r.id].review_note}".strip()} if r.id in acts else {})}
+               for r in df.itertuples()]
+    assert all("act" in r for r in reviews if r["food"] == "Y" and r["comp"] == "Y"), "조치 제안이 빠진 불만 리뷰가 있어요"
 
     acc = []
     for name, label, note in ACC_RUNS:
@@ -65,9 +71,11 @@ def main() -> None:
 
     for s, ns in zip(sug, load_review_notes(BATCH, len(sug))):
         s["notes"] = ns
-    data = {"reviews": reviews, "acc": acc, "suggestions": sug, "dept": DEPT, "types": TYPES, "cats": CATS}
+    data = {"reviews": reviews, "acc": acc, "suggestions": sug, "dept": DEPT, "types": TYPES, "cats": CATS, "actions": ACTIONS}
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")   # </script>가 데이터 안에 있어도 안전
     html = TEMPLATE.replace("__PROMPT__", pred.attrs["prompt_label"]).replace("__NCORR__", str(corr["id"].nunique())).replace("__N__", str(len(reviews))).replace("__DATA__", payload)
+    ok, n = random_score()
+    html = html.replace("__ACTOK__", str(ok)).replace("__ACTN__", str(n))
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(html, encoding="utf-8")
     print(f"저장: {OUT}  (리뷰 {len(reviews)}개, 개선 제안 {len(sug)}개)")
@@ -169,10 +177,11 @@ footer { color: var(--ink2); font-size: 12.5px; margin-top: 24px; }
   <div class="filters" role="group" aria-label="필터">
     <label>카테고리<select id="fCat"></select></label>
     <label>불만 유형 (주 불만 기준)<select id="fType"></select></label>
+    <label>조치 제안<select id="fAct"></select></label>
     <label>리뷰 검색<input id="fText" type="search" placeholder="예: 물러, 아이스팩"></label>
     <button class="reset" id="fReset">필터 초기화</button>
   </div>
-  <p class="sub" style="margin-top:-8px">카테고리·검색은 아래 전체에 적용됩니다. 불만 유형은 숫자 칸·그래프가 유형별 비교를 보여줘야 해서 <b>리뷰 목록과 개선 제안에만</b> 적용됩니다.</p>
+  <p class="sub" style="margin-top:-8px">카테고리·검색은 아래 전체에 적용됩니다. 불만 유형은 숫자 칸·그래프가 유형별 비교를 보여줘야 해서 <b>리뷰 목록과 개선 제안에만</b>, 조치 제안은 <b>리뷰 목록에만</b> 적용됩니다.</p>
 
   <div class="tiles" id="tiles"></div>
 
@@ -190,6 +199,13 @@ footer { color: var(--ink2); font-size: 12.5px; margin-top: 24px; }
       <details><summary>표로 보기</summary><table id="catTable"></table></details>
     </section>
   </div>
+
+  <section class="card">
+    <h2>고객 조치 제안 <span class="pill">Claude 작성 · 담당자 확인 필요</span></h2>
+    <p class="sub">불만 리뷰마다 고객에게 할 조치를 하나씩 제안합니다. 막대를 누르면 아래 리뷰 목록에서 해당 리뷰만 보입니다. 시험 리뷰 __ACTN__개 중 __ACTOK__개를 맞혔습니다.</p>
+    <div id="actChart"></div>
+    <details><summary>표로 보기</summary><table id="actTable"></table></details>
+  </section>
 
   <section class="card">
     <h2>개선 제안 <span class="pill">Claude 작성 · 담당 부서 검토 필요</span></h2>
@@ -216,7 +232,8 @@ footer { color: var(--ink2); font-size: 12.5px; margin-top: 24px; }
   const $ = id => document.getElementById(id);
   const NS = 'http://www.w3.org/2000/svg';
   const tip = $('tip');
-  const state = { cat: '전체', type: '전체', text: '' };
+  const state = { cat: '전체', type: '전체', act: '전체', text: '' };
+  const GAVE = '교환·반품 포기 고객';
 
   function el(tag, attrs = {}, text) {
     const e = tag.startsWith('svg:') ? document.createElementNS(NS, tag.slice(4)) : document.createElement(tag);
@@ -292,13 +309,15 @@ footer { color: var(--ink2); font-size: 12.5px; margin-top: 24px; }
   table($('accTable'), ['방식', '정확도', '비용·속도'], D.acc.map(a => [a.label, a.value + '%', a.note]));
 
   // ---------- 필터 ----------
-  const fCat = $('fCat'), fType = $('fType'), fText = $('fText');
+  const fCat = $('fCat'), fType = $('fType'), fAct = $('fAct'), fText = $('fText');
   ['전체', ...D.cats, '식품 아님·판단불가'].forEach(c => fCat.appendChild(el('option', { value: c }, c)));
   ['전체', '불만 있는 리뷰만', '불만 없음', ...D.types].forEach(t => fType.appendChild(el('option', { value: t }, t)));
+  ['전체', ...D.actions, GAVE].forEach(a => fAct.appendChild(el('option', { value: a }, a)));
+  fAct.onchange = () => { state.act = fAct.value; render(); };
   fCat.onchange = () => { state.cat = fCat.value; render(); };
   fType.onchange = () => { state.type = fType.value; render(); };
   fText.oninput = () => { state.text = fText.value.trim(); render(); };
-  $('fReset').onclick = () => { state.cat = state.type = '전체'; state.text = ''; fCat.value = fType.value = '전체'; fText.value = ''; render(); };
+  $('fReset').onclick = () => { state.cat = state.type = state.act = '전체'; state.text = ''; fCat.value = fType.value = fAct.value = '전체'; fText.value = ''; render(); };
 
   const inCat = r => state.cat === '전체' ? true
     : state.cat === '식품 아님·판단불가' ? r.food === 'N' : (r.food === 'Y' && r.cat === state.cat);
@@ -306,6 +325,8 @@ footer { color: var(--ink2); font-size: 12.5px; margin-top: 24px; }
     : state.type === '불만 있는 리뷰만' ? (r.food === 'Y' && r.comp === 'Y')
     : state.type === '불만 없음' ? (r.food === 'Y' && r.comp === 'N')
     : (r.food === 'Y' && r.comp === 'Y' && r.main === state.type)   // 그래프와 같은 '주 불만' 기준;
+  const isAct = (r, a) => r.food === 'Y' && r.comp === 'Y' && (a === GAVE ? r.gave === 'Y' : r.act === a);
+  const inAct = r => state.act === '전체' || isAct(r, state.act);
   const inText = r => !state.text || r.review.includes(state.text) || r.id.toLowerCase() === state.text.toLowerCase();
 
   function render() {
@@ -344,6 +365,13 @@ footer { color: var(--ink2); font-size: 12.5px; margin-top: 24px; }
       onClick: k => { state.cat = state.cat === k ? '전체' : k; fCat.value = state.cat; render(); } });
     table($('catTable'), ['카테고리', '식품 리뷰', '불만 리뷰', '불만 비율'], catRows.map(r => [r.label, r.n, r.k, r.n ? r.value + '%' + (r.n < 15 ? ' (표본 적음)' : '') : '-']));
 
+    // 고객 조치 제안 (교환 포기는 네 가지 조치와 겹치므로 마지막 줄에 따로)
+    const actRows = [...D.actions, GAVE].map(a => { const n = comp.filter(r => isAct(r, a)).length;
+      return { key: a, label: a, value: n, valueText: n + '건', tip: [n + '건', a, a === GAVE ? '위 조치와 겹쳐 셈' : `불만 리뷰 중 ${pct(n, comp.length)}`] }; });
+    hbars($('actChart'), actRows, { labW: 150, aria: '고객 조치 제안별 건수', selected: state.act,
+      onClick: k => { state.act = state.act === k ? '전체' : k; fAct.value = state.act; render(); document.getElementById('revTable').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+    table($('actTable'), ['조치 제안', '건수'], actRows.map(r => [r.label, r.value]));
+
     // 개선 제안 (카테고리·불만 유형 필터 반영)
     const sl = $('sugList'); sl.replaceChildren();
     const sugs = D.suggestions.filter(s => (state.cat === '전체' || s.category === state.cat) && (!D.types.includes(state.type) || s.complaint_type.split('(')[0] === state.type));
@@ -357,7 +385,7 @@ footer { color: var(--ink2); font-size: 12.5px; margin-top: 24px; }
     });
 
     // 리뷰 목록 (모든 필터 반영)
-    const list = base.filter(inType);
+    const list = base.filter(r => inType(r) && inAct(r));
     $('listCount').textContent = `· ${list.length}건`;
     const tbl = $('revTable'); tbl.replaceChildren();
     const hr = el('tr'); ['ID', '별점', '카테고리', '불만 (주/부)', '고객 원문 · Claude 판단 근거'].forEach(h => hr.appendChild(el('th', {}, h)));
@@ -372,6 +400,7 @@ footer { color: var(--ink2); font-size: 12.5px; margin-top: 24px; }
       const c = el('td');
       const q = el('div', { class: 'orig' }); q.append(el('span', { class: 'orig-tag' }, '고객 원문'), el('div', {}, r.review));
       c.append(q, el('div', { class: 'claude' }, 'Claude 판단 근거: ' + r.reason));
+      if (r.food === 'Y' && r.act) c.append(el('div', { class: 'claude' }, `Claude 조치 제안: ${r.act}${r.gave === 'Y' ? ' · 교환·반품 포기' : ''} — ${r.actReason}`));
       t.appendChild(c); tb.appendChild(t);
     });
     if (!list.length) { const t = el('tr'); t.appendChild(el('td', { colspan: 5, class: 'empty' }, '조건에 맞는 리뷰가 없습니다.')); tb.appendChild(t); }

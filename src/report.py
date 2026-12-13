@@ -11,9 +11,11 @@
   2. 전체 불만 유형 TOP3 + 담당 부서
   3. 카테고리별 불만 TOP3
   4. 카테고리별 대표 리뷰 (고객 원문 그대로, 수정하지 않음)
-  5. 개선 제안 (Claude 작성 → '검토 필요' 표시. 숫자·사실은 위 집계와 원문에서만 가져오게 함)
+  5. 고객 조치 제안 (suggest_action.py 결과: 안전 확인·재배송·환불·부서 개선, 교환 포기 고객)
+  6. 개선 제안 (Claude 작성 → '검토 필요' 표시. 숫자·사실은 위 집계와 원문에서만 가져오게 함)
 
 실행: python src/classify.py --backend claude --model sonnet --prompt v3 --input data/weekly/week_batch_300.csv
+      python src/suggest_action.py --batch week_batch_300
       python src/report.py --batch week_batch_300
       python src/report.py --batch week_batch_300 --no-llm     # 개선 제안 없이 (Claude 호출 안 함)
 """
@@ -28,6 +30,7 @@ import matplotlib
 import pandas as pd
 
 from corrections import load_pred
+from suggest_action import ACTIONS, load_actions, random_score
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -118,6 +121,24 @@ def chart(counts: pd.Series, total_complaints: int, path: Path) -> None:
     plt.close(fig)
 
 
+ACTION_MEANING = {"안전 확인": "먹고 아팠거나 벌레·이물질이 나옴 → 품질팀이 가장 먼저 확인", "재배송": "받은 물건에 문제가 있음 → 새 상품 보내기",
+                  "환불": "물건에 문제가 있고 다시 보내도 해결되지 않음", "부서 개선": "맛·양·가격 등의 아쉬움 → 개별 보상 없이 부서가 개선"}
+
+
+def action_section(act: pd.DataFrame) -> list:
+    """고객 조치 제안: 안전 확인 리뷰와 교환을 포기한 고객은 원문을 모두 싣는다."""
+    ok, n = random_score()
+    safety, gave = act[act["action"] == "안전 확인"], act[act["gave_up"] == "Y"]
+    return ["## 5. 고객 조치 제안 (Claude 작성 · 담당자 확인 필요)",
+            f"불만 리뷰 {len(act)}건마다 고객에게 할 조치를 하나씩 제안했습니다. 기준은 `docs/action_guide.md`이고, 시험 리뷰 {n}개 중 {ok}개를 맞혔습니다. "
+            "실제 보상은 주문 내역과 사진을 확인한 뒤 정해야 합니다.", "",
+            md_table([{"조치": a, "건수": f"{(act['action'] == a).sum()}건", "뜻": ACTION_MEANING[a]} for a in ACTIONS], ["조치", "건수", "뜻"]),
+            "", f"### 가장 먼저 확인할 리뷰 {len(safety)}건", "리뷰만으로 식품이 원인이라고 단정할 수 없습니다. 확인이 필요하다는 뜻입니다.", "",
+            "\n\n".join(quote(r) for r in safety.to_dict("records")) or "(없음)",
+            "", f"### 교환·반품을 포기한 고객 {len(gave)}건", "교환이나 반품을 하지 않았거나 못 했다고 쓴 고객입니다. 접수 기록에 남지 않았을 수 있어 먼저 연락할 목록으로 모았습니다.", "",
+            "\n\n".join(f"{quote(r)}\n>\n> 조치 제안: {r['action']}" for r in gave.to_dict("records")) or "(없음)"]
+
+
 SUGGEST_SCHEMA = {
     "type": "object",
     "properties": {"suggestions": {"type": "array", "items": {
@@ -176,6 +197,8 @@ def main() -> None:
     food = df[df["is_food"] == "Y"]
     comp = food[food["main"].isin(COMPLAINTS)]
     n_food, n_comp = len(food), len(comp)
+    act = comp.merge(load_actions(args.batch).rename(columns={"reason": "act_reason"}), on="id", validate="one_to_one")
+    assert len(act) == n_comp, "조치 제안이 빠진 불만 리뷰가 있어요 (suggest_action.py를 먼저 실행)"
     type_counts = comp["main"].value_counts().reindex(COMPLAINTS, fill_value=0)
     type_counts = type_counts[type_counts > 0].sort_values(ascending=False)
 
@@ -221,7 +244,9 @@ def main() -> None:
             cache.write_text(json.dumps(suggestions, ensure_ascii=False, indent=1), encoding="utf-8")
 
     # --- 리뷰별 결과 엑셀 ---
-    out = df[["id", "category", "rating", "review", "is_food", "has_complaint", "main", "sub", "reason"]].rename(columns={
+    out = df[["id", "category", "rating", "review", "is_food", "has_complaint", "main", "sub", "reason"]].merge(
+        act[["id", "action", "gave_up", "act_reason", "review_note"]], on="id", how="left").rename(columns={
+        "action": "조치 제안(LLM)", "gave_up": "교환 포기", "act_reason": "조치 근거(LLM 작성)", "review_note": "조치 검토 수정",
         "id": "리뷰 ID", "category": "카테고리(LLM)", "rating": "별점", "review": "리뷰 원문(고객 글, 수정 금지)",
         "is_food": "식품여부", "has_complaint": "불만여부", "main": "주 불만유형", "sub": "부 불만유형",
         "reason": "분류 근거(LLM 작성)"})
@@ -259,7 +284,9 @@ def main() -> None:
         "",
         "\n\n".join(details),
         "",
-        "## 5. 개선 제안 (Claude 작성 · 담당 부서 검토 필요)",
+        *action_section(act),
+        "",
+        "## 6. 개선 제안 (Claude 작성 · 담당 부서 검토 필요)",
     ]
     if suggestions:
         lines.append("근거의 숫자와 리뷰 ID는 위 집계·원문에서만 가져오도록 지시했습니다. 실행 전 담당 부서가 원문을 확인해주세요.\n")
@@ -273,7 +300,7 @@ def main() -> None:
             lines += [f"- 제안 {i + 1}: {t}" for i, ns in enumerate(notes) for t in ns]
     else:
         lines.append("(이번 실행에서는 개선 제안을 만들지 않았습니다.)")
-    lines += ["", "## 6. 이 리포트의 한계",
+    lines += ["", "## 7. 이 리포트의 한계",
               "- 분류 정확도: 새 리뷰 60개 시험에서 주 불만유형 약 90%, 카테고리 약 93% (4·5주차 보고서). 10건 중 1건 정도는 틀릴 수 있습니다.",
               "- 불만 유형은 리뷰당 '주 불만' 하나로 셉니다. 두 번째 불만(부 유형)은 리뷰별 엑셀에서 확인할 수 있습니다.",
               "- 원본 리뷰는 별점 1·2(부정)와 4·5(긍정)가 약 1:1이 되도록 수집된 공개 데이터라, 불만 비율은 실제 쇼핑몰보다 높게 나옵니다.",
