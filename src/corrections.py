@@ -1,4 +1,4 @@
-"""사람이 검토해 고친 분류 결과를 AI 분류 결과 위에 덧씌웁니다.
+"""검토에서 고친 분류 결과를 AI 분류 결과 위에 덧씌웁니다.
 
 AI가 낸 원래 결과(pred_claude_sonnet_v2c_<배치>.csv)는 그대로 두고,
 고친 내용은 corrections_<배치>.csv에 한 줄씩(리뷰 ID, 칸, 고치기 전 값, 고친 값, 이유, 출처) 적습니다.
@@ -19,6 +19,8 @@ def load_pred(batch: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     # 같은 배치를 여러 프롬프트로 돌렸다면 가장 새 프롬프트(v3) 결과를 씀. 6주차 전 배치는 v2c만 있음
     prompt = next(p for p in PROMPT_LABEL if (PRED_DIR / f"pred_claude_sonnet_{p}_{batch}.csv").exists())
     pred = pd.read_csv(PRED_DIR / f"pred_claude_sonnet_{prompt}_{batch}.csv")
+    failed = pred.loc[pred["is_food"].isna(), "id"].tolist()
+    assert not failed, f"분류에 실패한 리뷰가 있어요: {failed[:5]} (classify.py를 다시 실행)"   # 빼고 세면 불만 수가 조용히 줄어듦
     pred.attrs["prompt_label"] = PROMPT_LABEL[prompt]
     path = PRED_DIR / f"corrections_{batch}.csv"
     corr = pd.read_csv(path, dtype=str) if path.exists() else pd.DataFrame(

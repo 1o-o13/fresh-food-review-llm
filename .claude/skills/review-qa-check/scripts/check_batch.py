@@ -31,11 +31,11 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=7)
     a = ap.parse_args()
 
-    raw = pd.read_csv(ROOT / "data" / "weekly" / f"{a.batch}.csv")
+    raw = pd.read_csv(ROOT / "data" / "weekly" / f"{a.batch}.csv", usecols=["id", "rating", "review"])   # 다른 열(category 등)이 있으면 분류 결과와 이름이 겹침
     sys.path.insert(0, str(ROOT / "src"))
-    from corrections import load_pred   # AI 분류 결과 + 사람 검토 수정 (리포트와 같은 값으로 확인)
+    from corrections import load_pred   # AI 분류 결과 + 검토 수정 (리포트와 같은 값으로 확인)
     pred, corr = load_pred(a.batch)
-    print(f"사람 검토 수정 반영: {corr['id'].nunique()}건")
+    print(f"검토 수정 반영: {corr['id'].nunique()}건")
     ws = ROOT / "_workspace"; ws.mkdir(exist_ok=True)
     fails = 0
 
@@ -91,7 +91,7 @@ def main() -> int:
         rv = dict(zip(raw["id"], raw["review"]))
         cls = {r.id: f"{r.category} / 주 {r.main}" for r in m.itertuples()}
         for k, sg in enumerate(json.loads(sug_path.read_text(encoding="utf-8")), 1):
-            ids = sorted(set(re.findall(r"W\d{3,}", sg["evidence"] + " " + sg["action"] + " " + sg["check"])))
+            ids = sorted(set(re.findall(r"[A-Z]\d{3,}", sg["evidence"] + " " + sg["action"] + " " + sg["check"])))
             lines += [f"## 제안 {k}: {sg['category']} · {sg['complaint_type']}",
                       f"- 근거(Claude 작성): {sg['evidence']}", f"- 할 일(Claude 작성): {sg['action']}",
                       f"- 효과 확인(Claude 작성): {sg['check']}", "- 인용된 리뷰 원문 [Claude 분류]:"]

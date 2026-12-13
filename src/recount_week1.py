@@ -61,7 +61,7 @@ def pct(x: float) -> str:
 def main() -> None:
     pool = pd.read_csv(POOL)
     batch = pd.read_csv(BATCH)
-    pred, _ = load_pred("week_batch_300")   # AI 분류 결과 + 사람 검토 수정
+    pred, _ = load_pred("week_batch_300")   # AI 분류 결과 + 검토 수정
     gold = pd.read_excel(GOLD)
     gold_text = gold[[c for c in gold.columns if c.startswith("리뷰 원문")][0]]
     hold = pd.read_csv(HOLD)

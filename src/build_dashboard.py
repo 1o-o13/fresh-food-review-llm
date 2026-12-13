@@ -45,8 +45,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--batch", default=DEFAULT_BATCH, help="data/weekly/<batch>.csv 이름")
     BATCH = ap.parse_args().batch
-    raw = pd.read_csv(ROOT / "data" / "weekly" / f"{BATCH}.csv")
-    pred, corr = load_pred(BATCH)   # AI 분류 결과 + 사람 검토 수정(corrections_<배치>.csv)
+    raw = pd.read_csv(ROOT / "data" / "weekly" / f"{BATCH}.csv", usecols=["id", "rating", "review"])   # 다른 열(category 등)이 있으면 분류 결과와 이름이 겹침
+    pred, corr = load_pred(BATCH)   # AI 분류 결과 + 검토 수정(corrections_<배치>.csv)
     df = raw.merge(pred[["id", "is_food", "category", "has_complaint", "main", "sub", "reason"]],
                    on="id", validate="one_to_one")
     assert len(df) == len(raw), "분류 결과가 빠진 리뷰가 있어요"
@@ -220,7 +220,7 @@ footer { color: var(--ink2); font-size: 12.5px; margin-top: 24px; }
   </section>
 
   <footer>
-    데이터: 네이버 쇼핑 리뷰 공개 데이터(GitHub bab2min/corpus) 중 식품 리뷰 · 분류: Claude Sonnet (__PROMPT__) + 사람 검토 수정 __NCORR__건 ·
+    데이터: 네이버 쇼핑 리뷰 공개 데이터(GitHub bab2min/corpus) 중 식품 리뷰 · 분류: Claude Sonnet (__PROMPT__) + 검토 수정 __NCORR__건 ·
     만든 방법: <code>python src/build_dashboard.py</code>
   </footer>
 </main>

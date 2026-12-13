@@ -1,6 +1,6 @@
 # 주간 신선식품 리뷰 품질 리포트 (샘플)
 
-> 자동 생성 리포트입니다. 리뷰 분류: Claude Sonnet (가이드 v2, 프롬프트 v2c) + 사람 검토로 고친 리뷰 4건(`data/predictions/corrections_week_batch_300.csv`). 개선 제안: Claude 작성 → **담당 부서 검토 필요**.
+> 자동 생성 리포트입니다. 리뷰 분류: Claude Sonnet (가이드 v2, 프롬프트 v2c) + 검토에서 고친 리뷰 4건(`data/predictions/corrections_week_batch_300.csv`). 개선 제안: Claude 작성 → **담당 부서 검토 필요**.
 > 원본 데이터에 날짜·상품명이 없어, 공개 리뷰 300건을 '한 주치 리뷰'로 가정한 샘플입니다.
 
 ## 1. 이번 주 요약

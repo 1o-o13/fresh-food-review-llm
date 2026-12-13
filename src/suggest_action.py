@@ -40,7 +40,7 @@ def action_path(batch: str) -> Path:
 
 
 def load_actions(batch: str) -> pd.DataFrame:
-    """조치 제안에 사람 검토 수정(corrections_action_<배치>.csv)을 덧씌운다. AI 원래 결과 파일은 고치지 않는다."""
+    """조치 제안에 검토 수정(corrections_action_<배치>.csv)을 덧씌운다. AI 원래 결과 파일은 고치지 않는다."""
     df = pd.read_csv(action_path(batch))
     df["review_note"] = ""
     path = PRED_DIR / f"corrections_action_{batch}.csv"

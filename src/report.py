@@ -51,8 +51,8 @@ BAR, INK, INK2, GRID = "#2370cd", "#191919", "#666666", "#e7e7e7"
 
 
 def load(batch: str) -> pd.DataFrame:
-    raw = pd.read_csv(WEEKLY / f"{batch}.csv")
-    pred, corr = load_pred(batch)   # AI 분류 결과 + 사람 검토 수정(corrections_<배치>.csv)
+    raw = pd.read_csv(WEEKLY / f"{batch}.csv", usecols=["id", "rating", "review"])   # 다른 열(category 등)이 있으면 분류 결과와 이름이 겹침
+    pred, corr = load_pred(batch)   # AI 분류 결과 + 검토 수정(corrections_<배치>.csv)
     df = raw.merge(pred[["id", "is_food", "category", "has_complaint", "main", "sub", "reason"]], on="id")
     assert len(df) == len(raw), "분류 결과가 빠진 리뷰가 있어요"
     df.attrs["n_corrected"] = corr["id"].nunique()
@@ -257,8 +257,8 @@ def main() -> None:
     lines = [
         "# 주간 신선식품 리뷰 품질 리포트 (샘플)",
         "",
-        f"> 자동 생성 리포트입니다. 리뷰 분류: Claude Sonnet ({df.attrs['prompt_label']})" + (f" + 사람 검토로 고친 리뷰 {df.attrs['n_corrected']}건(`data/predictions/corrections_{args.batch}.csv`)" if df.attrs.get('n_corrected') else "") + ". 개선 제안: Claude 작성 → **담당 부서 검토 필요**.",
-        "> 원본 데이터에 날짜·상품명이 없어, 공개 리뷰 300건을 '한 주치 리뷰'로 가정한 샘플입니다.",
+        f"> 자동 생성 리포트입니다. 리뷰 분류: Claude Sonnet ({df.attrs['prompt_label']})" + (f" + 검토에서 고친 리뷰 {df.attrs['n_corrected']}건(`data/predictions/corrections_{args.batch}.csv`)" if df.attrs.get('n_corrected') else "") + ". 개선 제안: Claude 작성 → **담당 부서 검토 필요**.",
+        f"> 원본 데이터에 날짜·상품명이 없어, 공개 리뷰 {n_all}건을 '한 주치 리뷰'로 가정한 샘플입니다.",
         "",
         "## 1. 이번 주 요약",
         md_table([
