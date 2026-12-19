@@ -3,3 +3,5 @@ __pycache__/
 _workspace/
 floorplan/
 .venv/
+node_modules/
+web/dist/

@@ -44,11 +44,19 @@ CREATE TABLE IF NOT EXISTS corrections (
 );
 CREATE INDEX IF NOT EXISTS corrections_review_id ON corrections (review_id);
 
+-- 사람이 보고 AI 결과가 맞다고 확인한 리뷰
+CREATE TABLE IF NOT EXISTS approvals (
+    review_id  integer PRIMARY KEY REFERENCES reviews,
+    source     text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- 수정이 반영된 지금 값. 같은 칸을 여러 번 고쳤으면 마지막 값이 남는다.
 CREATE OR REPLACE VIEW review_current AS
 SELECT v.*,
        CASE WHEN v.is_food = 'Y' AND v.has_complaint = 'Y' THEN COALESCE(v.fix ->> 'action', a.action) END   AS action,
-       CASE WHEN v.is_food = 'Y' AND v.has_complaint = 'Y' THEN COALESCE(v.fix ->> 'gave_up', a.gave_up) END AS gave_up
+       CASE WHEN v.is_food = 'Y' AND v.has_complaint = 'Y' THEN COALESCE(v.fix ->> 'gave_up', a.gave_up) END AS gave_up,
+       CASE WHEN v.fix IS NOT NULL THEN '수정' WHEN p.review_id IS NOT NULL THEN '승인' ELSE '미검토' END    AS status
 FROM (
     SELECT r.id, b.name AS batch, r.code, r.rating, r.body, f.fix,
            COALESCE(f.fix ->> 'is_food', c.is_food)             AS is_food,
@@ -62,4 +70,5 @@ FROM (
     CROSS JOIN LATERAL (SELECT jsonb_object_agg(k.field, k.after ORDER BY k.id) AS fix
                         FROM corrections k WHERE k.review_id = r.id) f
 ) v
-LEFT JOIN actions a ON a.review_id = v.id;
+LEFT JOIN actions a ON a.review_id = v.id
+LEFT JOIN approvals p ON p.review_id = v.id;

@@ -114,7 +114,7 @@ class Api(unittest.TestCase):
         self.assertEqual(count(self.get("/stats"), "포장"), count(before, "포장") + 1)
         self.fix("W008", 409, ("main", "맛", "배송"))   # 옛 값을 보고 고치려 함
         self.assertEqual(self.fix("W008", 201, ("main", "포장", "맛"))["main"], "맛")   # 되돌리기: 마지막 수정이 남음
-        self.assertEqual(self.get("/stats"), before)
+        self.assertEqual({**self.get("/stats"), "by_status": before["by_status"]}, before)   # 값은 돌아와도 사람이 본 기록은 남음
 
     def test_bad_correction_saves_nothing(self):
         self.fix("W008", 422, ("main", "맛", "없는유형"))
@@ -164,6 +164,32 @@ class Api(unittest.TestCase):
         self.assertIsNone(self.fix("W008", 201, *changes)["action"])
         s = self.get("/stats")
         self.assertEqual((s["food"], s["complaints"], sum(r["count"] for r in s["by_action"])), (242, 158, 158))
+
+    def test_approve_and_cancel(self):
+        url = f"/reviews/{self.id_of('W008')}/approval"
+        count = lambda: {r["status"]: r["count"] for r in self.get("/stats")["by_status"]}  # noqa: E731
+        start = count()
+        self.assertEqual(self.client.post(url, json={"source": " "}).status_code, 422)
+        self.assertEqual(self.client.delete(url).status_code, 409)
+        self.assertEqual(self.client.post(url, json={"source": "시험"}).json()["status"], "승인")
+        self.assertEqual(self.client.post(url, json={"source": "시험"}).status_code, 409)
+        found = self.client.get("/reviews", params={"batch": BATCH, "status": "승인"}).json()
+        self.assertEqual([x["code"] for x in found["items"]], ["W008"])
+        self.assertEqual(count(), {**start, "미검토": start["미검토"] - 1, "승인": 1})
+        self.assertEqual(self.client.delete(url).json()["status"], "미검토")
+        self.assertEqual(count(), start)
+
+    def test_corrected_review_counts_as_reviewed(self):
+        url = f"/reviews/{self.id_of('W008')}/approval"
+        self.client.post(url, json={"source": "시험"})
+        self.assertEqual(self.fix("W008", 201, ("main", "맛", "포장"))["status"], "수정")
+        self.assertEqual(self.client.post(url, json={"source": "시험"}).status_code, 409)
+        self.assertEqual(self.client.delete(url).status_code, 409)
+        self.assertEqual(self.client.post("/reviews/0/approval", json={"source": "시험"}).status_code, 404)
+
+    def test_options(self):
+        o = self.get("/options")
+        self.assertEqual((o["batches"], o["status"], o["main"]), ([BATCH], ["미검토", "승인", "수정"], api.MAINS))
 
 
 if __name__ == "__main__":

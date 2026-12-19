@@ -1,0 +1,83 @@
+/* Hallmark · v2.0.0 · shape: app screen · genre: modern-minimal · theme: custom (cool paper, leaf green) · signature: AI 값과 확정 값을 나란히 둔 검토표 */
+@import 'tailwindcss';
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+
+@theme {
+  --font-sans: 'Pretendard Variable', 'Malgun Gothic', sans-serif;
+  --color-paper: #f4f6f5;
+  --color-panel: #ffffff;
+  --color-ink: #17211c;
+  --color-muted: #56625c;
+  --color-line: #d9dfdc;
+  --color-control: #7f8c85;
+  --color-bar: #6f8279;
+  --color-leaf: #1b6b45;
+  --color-leaf-deep: #135235;
+  --color-leaf-soft: #e4f1ea;
+  --color-edit-soft: #fdf1d8;
+  --color-edit: #7a4b00;
+  --color-danger: #a8261c;
+  --color-danger-soft: #fbeae8;
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-leaf);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .control {
+    min-height: 2.5rem;
+    border: 1px solid var(--color-control);
+    border-radius: 0.375rem;
+    background: var(--color-panel);
+    padding-inline: 0.625rem;
+  }
+  .control:hover:not(:disabled) {
+    border-color: var(--color-ink);
+  }
+  .control:active:not(:disabled) {
+    background: var(--color-paper);
+  }
+  .control:disabled {
+    border-color: var(--color-line);
+    background: var(--color-paper);
+    color: var(--color-muted);
+    cursor: not-allowed;
+  }
+  .primary {
+    min-height: 2.5rem;
+    border-radius: 0.375rem;
+    background: var(--color-leaf);
+    color: var(--color-panel);
+    padding-inline: 1rem;
+    font-weight: 600;
+  }
+  .primary:hover:not(:disabled) {
+    background: var(--color-leaf-deep);
+  }
+  .primary:active:not(:disabled) {
+    background: var(--color-ink);
+  }
+  .primary:disabled {
+    background: var(--color-line);
+    color: var(--color-muted);
+    cursor: not-allowed;
+  }
+}
