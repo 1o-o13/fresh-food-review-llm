@@ -2,3 +2,4 @@ data/raw/
 __pycache__/
 _workspace/
 floorplan/
+.venv/

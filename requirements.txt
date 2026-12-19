@@ -1,4 +1,8 @@
 pandas
 matplotlib
 openpyxl
+fastapi
+uvicorn
+psycopg[binary]
+httpx  # API 자동 시험용
 # LLM 실행은 추가 패키지 없이: Claude Code CLI(claude -p) 또는 Ollama 사용

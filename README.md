@@ -205,3 +205,28 @@ python src/build_dashboard.py
 - **왜 이렇게 나눴나?** → 실제로 조치하는 부서(품질팀, 물류센터, MD) 기준입니다. 리포트가 "누가 무엇을 할지"로 바로 이어지게 했습니다.
 - **기준을 고친 효과는 어떻게 쟀나?** → 기준을 고칠 때 들여다본 시험셋으로 채점하면 점수가 부풀기 때문에, 아직 쓰지 않은 리뷰 60개를 새로 뽑아 모델을 돌리기 전에 정답을 확정하고 비교했습니다(91.8% → 95.9%). 2개 차이라 우연일 수 있다는 점과 부작용 1건도 함께 공개했습니다.
 - **LLM이 쓴 개선 제안을 믿어도 되나?** → 인용 30개를 원문과 대조해 3개 문제를 찾았습니다. 그래서 제안에는 근거 리뷰 ID를 꼭 달고 "담당 부서 검토 필요"로 표시했습니다.
+
+## 11. DB와 API (확장 1단계)
+리뷰·AI 분류·조치 제안을 PostgreSQL에 넣고 FastAPI로 조회·집계·수정합니다. 설계 원칙은 파일로 쓸 때와 같습니다: **AI 원래 결과는 고치지 않고, 사람이 고친 값은 따로 쌓아 읽을 때 덧씌웁니다.**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+docker compose up -d --wait
+.venv\Scripts\python src\load_db.py --batch week_batch_300
+.venv\Scripts\uvicorn api:app --app-dir src
+```
+
+실행 후 http://127.0.0.1:8000/docs 에서 바로 시험해 볼 수 있습니다.
+
+| API | 기능 |
+|---|---|
+| `GET /reviews?batch=` | 카테고리·주 불만·조치로 걸러 보기 |
+| `GET /reviews/{id}` | 지금 값, AI 원래 값, 수정 기록 |
+| `GET /stats?batch=` | 유형·카테고리·조치별 건수 (주간 리포트와 같은 기준) |
+| `POST /reviews/{id}/corrections` | 수정 기록 추가. 그사이 값이 바뀌었으면 409로 거절 |
+
+- 테이블 구조: [`src/schema.sql`](src/schema.sql)
+- 시험: `.venv\Scripts\python -m unittest discover tests` (DB가 꺼져 있으면 API 시험은 건너뜀)
+- 한계: 로그인 기능이 없어 내 PC에서만 씁니다. 외부에 공개하려면 인증이 먼저 필요합니다.
+- 한계: API로 고친 값은 DB에만 쌓입니다. 주간 리포트와 대시보드는 아직 CSV를 읽으므로, API로 고친 뒤에는 두 숫자가 달라집니다.
